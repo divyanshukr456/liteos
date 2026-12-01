@@ -31,7 +31,9 @@ udevadm control --reload && udevadm trigger --subsystem-match=block || true
 
 echo "==> fstab: noatime,commit=60 on ext4 (backup at /etc/fstab.liteos.bak)"
 cp -n /etc/fstab /etc/fstab.liteos.bak
-/usr/local/sbin/liteos-firstboot
+echo "==> First-boot tuning service enabled; it will run once after reboot."
+# /usr/local/sbin/liteos-firstboot is provided as a systemd oneshot service
+# (condition: !boot=casper) — do NOT invoke interactively here.
 
 for arg in "$@"; do
   case "$arg" in

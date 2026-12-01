@@ -25,7 +25,7 @@ jobs:
         run: |
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then TAG="$GITHUB_REF_NAME"; else TAG="manual-build-${GITHUB_RUN_NUMBER}"; fi
           gh release create "$TAG" LiteOS-1.0-amd64.iso LiteOS-1.0-amd64.iso.sha256 \
-            --title "LiteOS 1.0 ($TAG)" \
+            --title "LiteOS $TAG" \
             --notes "LiteOS 1.0 bootable ISO. Verify the downloaded image with the accompanying SHA-256 checksum before flashing." \
             --repo "$GITHUB_REPOSITORY" || {
               gh release upload "$TAG" LiteOS-1.0-amd64.iso LiteOS-1.0-amd64.iso.sha256 --clobber --repo "$GITHUB_REPOSITORY"

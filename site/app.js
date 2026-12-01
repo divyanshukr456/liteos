@@ -3,8 +3,11 @@
   const iso = document.getElementById("iso-link");
   const sha = document.getElementById("sha-link");
   const status = document.getElementById("release-status");
-  if (!repo || repo.includes("YOUR_GITHUB_USERNAME")) {
-    status.textContent = "Site setup needed: edit config.js and enter your GitHub owner/repository.";
+  if (!repo || repo.includes("YOUR_GITHUB_USERNAME") || repo === "") {
+    status.textContent = "Site setup needed: edit site/config.js and set LITEOS_GITHUB_REPO.";
+    iso.classList.add("disabled");
+    iso.setAttribute("aria-disabled", "true");
+    sha.href = "#";
     return;
   }
   const base = `https://github.com/${repo}/releases/latest/download`;
