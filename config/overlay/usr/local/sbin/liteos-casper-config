@@ -1,0 +1,20 @@
+#!/bin/bash
+# Casper configuration for LiteOS live session
+# Controls: persistence, automount, splash, auto-login
+
+cat > /etc/casper.conf <<'EOF'
+# LiteOS Casper Configuration
+CASPER_AUTOMOUNT=""
+CASPER_NOGETTTY="1"
+CASPER_VERBOSE=""
+EOF
+
+# Create casper.conf.d for additional settings
+mkdir -p /etc/casper.conf.d
+cat > /etc/casper.conf.d/10-liteos <<'EOF'
+# LiteOS specific casper overrides
+CASPER_PERSISTENT_DEVICE_DEFAULTS=""
+CASPER_SKIP_MOUNTED_ROOT="/dev/*"
+EOF
+
+echo "Casper configuration installed."

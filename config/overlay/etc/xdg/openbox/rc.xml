@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_config xmlns="http://openbox.org/3.4/rc" xmlns:xi="http://www.w3.org/2001/XInclude">
+  <theme>
+    <name>Breeze</name>
+    <titleLayout>NLIMC</titleLayout>
+    <font place="ActiveWindow">
+      <name>sans</name>
+      <size>10</size>
+      <weight>bold</weight>
+    </font>
+  </theme>
+  <desktops>
+    <number>2</number>
+    <names>
+      <name>1</name>
+      <name>2</name>
+    </names>
+  </desktops>
+</openbox_config>

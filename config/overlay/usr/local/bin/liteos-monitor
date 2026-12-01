@@ -1,0 +1,67 @@
+#!/bin/sh
+# RAM + CPU monitoring at-a-glance. No sudo needed.
+# Usage: liteos-monitor (no args = GUI; --text = plain output only)
+
+gather_data() {
+    echo "=== LiteOS System Monitor ==="
+    echo ""
+    echo "--- Memory ---"
+    free -m
+    echo ""
+    echo "--- Zram Status ---"
+    if command -v zramctl >/dev/null 2>&1; then
+        zramctl 2>/dev/null || echo "zramctl returned no active devices or failed"
+    else
+        echo "zramctl not installed"
+    fi
+    echo ""
+    echo "--- CPU Temperature ---"
+    t=0
+    for z in /sys/class/thermal/thermal_zone*/temp; do
+        [ -r "$z" ] || continue
+        v=$(( $(cat "$z") / 1000 ))
+        [ "$v" -gt "$t" ] && t=$v
+    done
+    if [ "$t" -gt 0 ]; then
+        echo "Max CPU Temperature: ${t} C"
+    else
+        echo "CPU Temperature: not available"
+    fi
+    echo ""
+    echo "--- CPU Governor ---"
+    if [ -r /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor ]; then
+        echo "cpu0 governor: $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor)"
+    else
+        echo "cpu0 governor: not available"
+    fi
+    echo ""
+    echo "--- Load Average & Uptime ---"
+    uptime
+}
+
+if [ "$1" = "--text" ]; then
+    gather_data
+    exit 0
+fi
+
+# If DISPLAY is set and yad is available, show GUI
+if [ -n "$DISPLAY" ] && command -v yad >/dev/null 2>&1; then
+    TMP=$(mktemp)
+    trap 'rm -f "$TMP"' EXIT
+    gather_data > "$TMP"
+
+    while :; do
+        yad --title="LiteOS Monitor" --window-icon=utilities-system-monitor --center --width=600 --height=450 \
+            --text="<big><b>System Monitor</b></big>" --text-info --filename="$TMP" --fontname="Monospace 10" \
+            --button="Refresh:2" --button="Close:0"
+        rc=$?
+        if [ "$rc" = 2 ]; then
+            gather_data > "$TMP"
+            continue
+        else
+            break
+        fi
+    done
+else
+    gather_data
+fi

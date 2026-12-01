@@ -1,0 +1,50 @@
+#!/bin/bash
+# Post-installation verification script for LiteOS
+# Runs after Calamares installation completes
+
+echo "=== LiteOS Installation Verification ==="
+echo ""
+
+# Check installed kernel
+echo "--- Kernel Information ---"
+uname -a
+ls /boot/vmlinuz-* | tail -1
+echo ""
+
+# Check boot devices
+echo "--- Block Devices ---"
+lsblk -f | head -20
+echo ""
+
+# Check filesystem mounts
+echo "--- Mounts ---"
+findmnt -t ext4,ext3,ext2,xfs,btrfs,noatime | head -20
+echo ""
+
+# Verify GRUB installation
+echo "--- GRUB Configuration ---"
+if [ -f /boot/grub/grub.cfg ]; then
+    echo "grub.cfg exists: OK"
+else
+    echo "WARNING: grub.cfg not found!"
+fi
+
+# Check EFI partition (for UEFI systems)
+if ls /sys/firmware/efi >/dev/null 2>&1; then
+    echo "--- EFI System ---"
+    mount | grep efivars || true
+    ls /boot/efi/*.efi 2>/dev/null && echo "EFI binaries present" || echo "No EFI binaries found"
+fi
+
+# Verify user accounts
+echo ""
+echo "--- User Accounts ---"
+grep ':1000:' /etc/passwd
+echo ""
+
+# Check essential services
+echo "--- Service Status ---"
+systemctl list-unit-files | grep -E "enabled|disabled" | head -10
+echo ""
+
+echo "Installation verification complete."

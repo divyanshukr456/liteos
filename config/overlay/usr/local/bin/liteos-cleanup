@@ -1,0 +1,10 @@
+#!/bin/sh
+# Free disk space safely. Run: sudo liteos-cleanup
+[ "$(id -u)" -eq 0 ] || { echo "Run with sudo"; exit 1; }
+echo "Before:"; df -h / | tail -1
+apt-get clean
+apt-get -y autoremove --purge
+journalctl --vacuum-size=30M >/dev/null 2>&1
+rm -rf /var/crash/* /var/tmp/* 2>/dev/null
+for h in /home/*; do rm -rf "$h"/.cache/thumbnails/* 2>/dev/null; done
+echo "After:"; df -h / | tail -1

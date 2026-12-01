@@ -1,0 +1,32 @@
+name: Build and publish LiteOS ISO
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Build bootable ISO and SHA-256
+        run: sudo WORK=/mnt/liteos-work OUT="$GITHUB_WORKSPACE/LiteOS-1.0-amd64.iso" bash ./build.sh
+      - name: Verify checksum
+        run: sha256sum -c LiteOS-1.0-amd64.iso.sha256
+      - name: Publish GitHub Release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then TAG="$GITHUB_REF_NAME"; else TAG="manual-build-${GITHUB_RUN_NUMBER}"; fi
+          gh release create "$TAG" LiteOS-1.0-amd64.iso LiteOS-1.0-amd64.iso.sha256 \
+            --title "LiteOS 1.0 ($TAG)" \
+            --notes "LiteOS 1.0 bootable ISO. Verify the downloaded image with the accompanying SHA-256 checksum before flashing." \
+            --repo "$GITHUB_REPOSITORY" || {
+              gh release upload "$TAG" LiteOS-1.0-amd64.iso LiteOS-1.0-amd64.iso.sha256 --clobber --repo "$GITHUB_REPOSITORY"
+            }

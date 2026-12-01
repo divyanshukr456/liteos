@@ -1,0 +1,116 @@
+#!/bin/sh
+# THE UNIFIED SETTINGS PANEL: /usr/local/sbin/liteos-settings
+# Main entry point. YAD-based GUI with buttons/tabs for all settings categories.
+
+if [ -z "$DISPLAY" ] || ! command -v yad >/dev/null 2>&1; then
+    echo "Error: liteos-settings requires a graphical environment (DISPLAY) and yad." >&2
+    exit 1
+fi
+
+run_cli_tool() {
+    title="$1"
+    cmd="$2"
+    if command -v qterminal >/dev/null 2>&1; then
+        qterminal -e sh -c "$cmd; printf '\nPress Enter to close...'; read x"
+    elif command -v xterm >/dev/null 2>&1; then
+        xterm -e sh -c "$cmd; printf '\nPress Enter to close...'; read x"
+    else
+        sh -c "$cmd" 2>&1 | yad --text-info --title="$title" --width=600 --height=400 --center
+    fi
+}
+
+# Helper to check command or show missing install prompt
+check_and_exec() {
+    cmd_name="$1"
+    pkg_name="$2"
+    launch_cmd="$3"
+    title="$4"
+
+    if command -v "$cmd_name" >/dev/null 2>&1; then
+        eval "$launch_cmd"
+    else
+        # Prompt to install
+        if yad --question --title="Tool Not Installed" --text="Required tool '$cmd_name' (package '$pkg_name') is not installed.\nWould you like to install it now?" --center; then
+            if [ "$(id -u)" -eq 0 ]; then
+                run_cli_tool "Installing $pkg_name" "export DEBIAN_FRONTEND=noninteractive; apt-get install -y --no-install-recommends $pkg_name"
+            elif command -v pkexec >/dev/null 2>&1; then
+                run_cli_tool "Installing $pkg_name" "export DEBIAN_FRONTEND=noninteractive; pkexec apt-get install -y --no-install-recommends $pkg_name"
+            else
+                yad --error --title="Permission Error" --text="Root privileges required to install packages." --center
+            fi
+        fi
+    fi
+}
+
+while :; do
+    # Maintenance status summary
+    maint_status=$(cat /var/lib/liteos/maintenance.status 2>/dev/null || echo 'not run yet')
+    maint_log=$(tail -n 5 /var/log/liteos-maintenance.log 2>/dev/null || echo 'no log found')
+
+    CHOICE=$(yad --list --title="LiteOS Settings & Control Panel" --window-icon=emblem-system --center --width=700 --height=600 \
+        --column="Category":TEXT --column="Description / Status":TEXT \
+        "1. System Info" "Quick system summary and performance stats" \
+        "2. Hardware Check" "Comprehensive hardware and health diagnostic" \
+        "3. Monitor" "RAM, CPU temperature, and governor overview" \
+        "4. Disks" "Disk usage, Zram, block devices, and SMART health" \
+        "5. Processes" "Interactive process manager and memory/CPU sort" \
+        "6. Network" "Network connectivity, Wi-Fi toggle, and status" \
+        "7. Software" "Software installer, system updates, and package management" \
+        "8. Display Settings" "Configure monitors, resolution, and layout" \
+        "9. Sound Settings" "Volume control and audio devices (pavucontrol-qt)" \
+        "10. Power Management" "Battery, sleep, and power saving settings" \
+        "11. Cleanup" "Free up disk space safely (sudo liteos-cleanup)" \
+        "12. Maintenance Status" "Status: $maint_status | Last logs available" \
+        --button="Open:0" --button="Close:1")
+
+    rc=$?
+    [ "$rc" != 0 ] && exit 0
+
+    cat_line=$(echo "$CHOICE" | cut -d'|' -f1)
+
+    case "$cat_line" in
+        "1. System Info")
+            run_cli_tool "LiteOS System Info" "liteos-info"
+            ;;
+        "2. Hardware Check")
+            run_cli_tool "LiteOS Hardware Check" "liteos-hwcheck"
+            ;;
+        "3. Monitor")
+            liteos-monitor
+            ;;
+        "4. Disks")
+            liteos-disks
+            ;;
+        "5. Processes")
+            liteos-processes
+            ;;
+        "6. Network")
+            liteos-network
+            ;;
+        "7. Software")
+            liteos-software
+            ;;
+        "8. Display Settings")
+            check_and_exec "lxqt-config-monitor" "lxqt-config" "lxqt-config-monitor &" "Display Settings"
+            ;;
+        "9. Sound Settings")
+            check_and_exec "pavucontrol-qt" "pavucontrol-qt" "pavucontrol-qt &" "Sound Settings"
+            ;;
+        "10. Power Management")
+            check_and_exec "lxqt-powermanagement-settings" "lxqt-powermanagement" "lxqt-powermanagement-settings &" "Power Management"
+            ;;
+        "11. Cleanup")
+            if [ "$(id -u)" -eq 0 ]; then
+                run_cli_tool "LiteOS Cleanup" "liteos-cleanup"
+            elif command -v pkexec >/dev/null 2>&1; then
+                run_cli_tool "LiteOS Cleanup" "pkexec liteos-cleanup"
+            else
+                run_cli_tool "LiteOS Cleanup" "sudo liteos-cleanup"
+            fi
+            ;;
+        "12. Maintenance Status")
+            TXT_LOG="Maintenance Status: $maint_status\n\nRecent Logs (/var/log/liteos-maintenance.log):\n$maint_log"
+            yad --title="LiteOS Maintenance Status" --text="$TXT_LOG" --width=600 --height=350 --center --button="OK:0"
+            ;;
+    esac
+done

@@ -1,0 +1,44 @@
+{
+    "productShortName": "LiteOS",
+    "productName": "LiteOS",
+    "version": "1.0",
+    "translators": "",
+
+    "calamares": {
+        "verboseLog": false
+    },
+
+    "finalGui": """{
+        "heading": "Installation complete",
+        "headline": "<h1>The system is now installed.</h1>",
+        "subHeading": "You may restart your computer now and remove the installation media.",
+        "finishButtonText": "Restart"
+    }""",
+
+    "summaryGui": """{
+        "heading": "Review your installation settings",
+        "headline": "<h1>Before we install LiteOS, please review the following:</h1>"
+    }""",
+
+    "stylesheet": "default-stylesheet.qss",
+
+    "desktop-file-paths": [
+        "/usr/share/applications/calamares-install.desktop",
+        "/usr/share/applications/calamares-session.desktop"
+    ],
+
+    "welcome-font": "sans-serif, 14pt",
+    "heading-font": "Sans Serif, 26pt, bold",
+    "heading-subtitle": "Welcome to LiteOS",
+
+    "qssfile": "default-stylesheet.qss",
+
+    "screens": [
+        { "module": "welcome" },
+        { "module": "keyboard" },
+        { "module": "language" },
+        { "module": "timezone" },
+        { "module": "partition" },
+        { "module": "summary" }
+    ]
+}

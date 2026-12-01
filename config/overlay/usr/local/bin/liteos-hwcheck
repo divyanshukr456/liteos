@@ -1,0 +1,82 @@
+#!/bin/sh
+# LiteOS hardware check. Run as normal user, or with sudo to include disk (SMART) health.
+ok()   { printf '[ OK ] %s\n' "$*"; }
+warn() { printf '[WARN] %s\n' "$*"; }
+info() { printf '[INFO] %s\n' "$*"; }
+
+check() {
+  # CPU
+  cpu=$(awk -F: '/model name/{gsub(/^ +/,"",$2); print $2; exit}' /proc/cpuinfo)
+  info "CPU: $cpu ($(nproc) threads)"
+
+  # RAM + zram
+  mem=$(awk '/MemTotal/{printf "%d",$2/1024}' /proc/meminfo)
+  if   [ "$mem" -lt 1500 ]; then warn "RAM: ${mem} MB is very low; use one app at a time"
+  elif [ "$mem" -lt 3000 ]; then ok   "RAM: ${mem} MB (LiteOS is tuned for this)"
+  else ok "RAM: ${mem} MB"; fi
+  if [ -n "$(zramctl --noheadings 2>/dev/null)" ]; then ok "Compressed swap (zram) is active"
+  else warn "zram not active; check: systemctl status zramswap"; fi
+
+  # Disks
+  for d in /sys/block/sd?; do
+    [ -e "$d/queue/rotational" ] || continue
+    n=$(basename "$d"); size=$(awk '{printf "%d",$1*512/1000000000}' "$d/size")
+    model=$(cat "$d/device/model" 2>/dev/null | tr -s ' ')
+    if [ "$(cat "$d/queue/rotational")" = 1 ]; then kind="HDD (spinning)"; else kind="SSD"; fi
+    sched=$(sed -E 's/.*\[(.*)\].*/\1/' "$d/queue/scheduler" 2>/dev/null)
+    info "Disk $n: ${size} GB $kind, $model, scheduler: $sched"
+    if [ "$(id -u)" -eq 0 ] && command -v smartctl >/dev/null; then
+      h=$(smartctl -H "/dev/$n" 2>/dev/null | awk -F: '/overall-health|SMART Health Status/{gsub(/^ +/,"",$2); print $2}')
+      re=$(smartctl -A "/dev/$n" 2>/dev/null | awk '/Reallocated_Sector_Ct/{print $NF}')
+      if [ "$h" = "PASSED" ] && [ "${re:-0}" = 0 ]; then ok "Disk $n health: PASSED, 0 reallocated sectors"
+      elif [ -n "$h" ]; then warn "Disk $n health: $h, reallocated sectors: ${re:-unknown}. Back up your data!"
+      else info "Disk $n: SMART data not available"; fi
+    fi
+  done
+  [ "$(id -u)" -eq 0 ] || info "Disk health (SMART): run 'sudo liteos-hwcheck'"
+
+  # Graphics + video decode
+  g=$(lspci 2>/dev/null | grep -iE 'vga|3d|display' | head -1 | sed 's/^[^ ]* //')
+  [ -n "$g" ] && info "Graphics: $g"
+  if command -v vainfo >/dev/null && [ -n "$DISPLAY" ]; then
+    n=$(vainfo 2>/dev/null | grep -c VAProfile)
+    if [ "$n" -gt 0 ]; then ok "Hardware video decode available ($n VA-API profiles)"
+    else warn "No hardware video decode; 1080p video may stutter (use 720p)"; fi
+  fi
+  [ -n "$DISPLAY" ] && r=$(xrandr 2>/dev/null | awk '/\*/{print $1; exit}') && [ -n "$r" ] && info "Screen: $r"
+
+  # Wi-Fi
+  w=$(ls /sys/class/net 2>/dev/null | grep '^w' | head -1)
+  if [ -n "$w" ]; then ok "Wi-Fi adapter detected ($w)"
+  elif lspci -nn 2>/dev/null | grep -qi broadcom; then
+    warn "Broadcom Wi-Fi card found but no driver: run 'sudo liteos-wifi-fix' (needs wired/USB-tether internet)"
+  else warn "No Wi-Fi adapter detected (wired only, or card unsupported)"; fi
+
+  # Battery
+  found=0
+  for b in /sys/class/power_supply/BAT*; do
+    [ -d "$b" ] || continue; found=1
+    full=$(cat "$b/energy_full" "$b/charge_full" 2>/dev/null | head -1)
+    design=$(cat "$b/energy_full_design" "$b/charge_full_design" 2>/dev/null | head -1)
+    if [ -n "$full" ] && [ -n "$design" ] && [ "$design" -gt 0 ]; then
+      p=$((full * 100 / design))
+      if [ "$p" -lt 50 ]; then warn "Battery holds only ${p}% of its original capacity (worn out)"
+      else ok "Battery health: ${p}% of original capacity"; fi
+    else info "Battery present (capacity data unavailable)"; fi
+  done
+  [ "$found" = 1 ] || info "No battery detected"
+
+  # Temperature
+  t=0
+  for z in /sys/class/thermal/thermal_zone*/temp; do
+    [ -r "$z" ] || continue; v=$(( $(cat "$z") / 1000 )); [ "$v" -gt "$t" ] && t=$v
+  done
+  if   [ "$t" -eq 0 ]; then info "Temperature: not available"
+  elif [ "$t" -ge 85 ]; then warn "CPU temperature ${t} C is high; clean the fan and vents"
+  else ok "CPU temperature: ${t} C"; fi
+}
+
+T=$(mktemp); check > "$T" 2>&1; cat "$T"
+n=$(grep -c '^\[WARN\]' "$T"); rm -f "$T"
+echo
+if [ "$n" -eq 0 ]; then echo "Result: no problems found."; else echo "Result: $n item(s) need attention (see [WARN] above)."; fi

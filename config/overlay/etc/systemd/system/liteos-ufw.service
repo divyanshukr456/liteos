@@ -1,0 +1,12 @@
+[Unit]
+Description=LiteOS UFW Firewall Setup
+ConditionKernelCommandLine=!boot=casper
+ConditionPathExists=!/var/lib/liteos-ufw.done
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/liteos-ufw-setup
+
+[Install]
+WantedBy=multi-user.target

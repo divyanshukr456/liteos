@@ -1,0 +1,4 @@
+# LiteOS environment variables
+SAL_USE_VCLPLUGIN=gtk3
+LIBVA_DRIVER_NAME=i965
+VDPAU_DRIVER=va_gl

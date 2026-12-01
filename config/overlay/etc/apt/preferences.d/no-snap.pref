@@ -1,0 +1,4 @@
+# Never install snapd (heavy on old HDDs)
+Package: snapd
+Pin: release a=*
+Pin-Priority: -10

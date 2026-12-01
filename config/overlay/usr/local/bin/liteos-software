@@ -1,0 +1,80 @@
+#!/bin/sh
+# Simple software installer front-end. NOT a custom package manager. Uses apt via sudo.
+# Buttons:
+# - Update package lists -> sudo apt-get update
+# - Upgrade installed packages -> sudo apt full-upgrade (shows progress in terminal)
+# - Search/install package -> prompts for package name, runs sudo apt install
+# - Remove packages -> shows removed packages list
+# All apt operations use DEBIAN_FRONTEND=noninteractive, --no-install-recommends, -o DPkg::Options::=--force-confold. Never run apt without sudo.
+
+if [ -z "$DISPLAY" ] || ! command -v yad >/dev/null 2>&1; then
+    echo "Error: liteos-software requires a graphical environment (DISPLAY) and yad." >&2
+    exit 1
+fi
+
+check_root_or_pkexec() {
+    if [ "$(id -u)" -eq 0 ]; then
+        return 0
+    elif command -v pkexec >/dev/null 2>&1; then
+        return 0
+    else
+        yad --error --title="Permission Error" --text="Root privileges or pkexec required for package management." --center
+        return 1
+    fi
+}
+
+run_apt_command() {
+    title="$1"
+    cmd_to_run="$2"
+
+    if command -v qterminal >/dev/null 2>&1; then
+        qterminal -e sh -c "export DEBIAN_FRONTEND=noninteractive; $cmd_to_run; printf '\nPress Enter to close...'; read x"
+    elif command -v xterm >/dev/null 2>&1; then
+        xterm -e sh -c "export DEBIAN_FRONTEND=noninteractive; $cmd_to_run; printf '\nPress Enter to close...'; read x"
+    else
+        # Fallback to yad text info or pkexec directly
+        if [ "$(id -u)" -eq 0 ]; then
+            sh -c "export DEBIAN_FRONTEND=noninteractive; $cmd_to_run" 2>&1 | yad --text-info --title="$title" --width=600 --height=400 --center
+        else
+            pkexec sh -c "export DEBIAN_FRONTEND=noninteractive; $cmd_to_run" 2>&1 | yad --text-info --title="$title" --width=600 --height=400 --center
+        fi
+    fi
+}
+
+while :; do
+    ACTION=$(yad --list --title="LiteOS Software Center" --window-icon=system-software-install --center --width=600 --height=350 \
+        --column="Action":TEXT --column="Description":TEXT \
+        "Update" "Update package lists from repositories (apt-get update)" \
+        "Upgrade" "Full system upgrade of installed packages (apt full-upgrade)" \
+        "Install" "Search and install a specific package (apt install)" \
+        "Remove" "Remove an installed package (apt remove/purge)" \
+        --button="Select:0" --button="Close:1")
+
+    rc=$?
+    [ "$rc" != 0 ] && exit 0
+
+    choice=$(echo "$ACTION" | cut -d'|' -f1)
+
+    case "$choice" in
+        "Update")
+            check_root_or_pkexec || continue
+            run_apt_command "Updating Package Lists" "sudo apt-get update"
+            ;;
+        "Upgrade")
+            check_root_or_pkexec || continue
+            run_apt_command "System Upgrade" "sudo apt-get full-upgrade -y -o DPkg::Options::=--force-confold"
+            ;;
+        "Install")
+            pkg=$(yad --entry --title="Install Package" --text="Enter package name to install:" --center --width=400)
+            [ -z "$pkg" ] && continue
+            check_root_or_pkexec || continue
+            run_apt_command "Installing $pkg" "sudo apt-get install -y --no-install-recommends -o DPkg::Options::=--force-confold $pkg"
+            ;;
+        "Remove")
+            pkg=$(yad --entry --title="Remove Package" --text="Enter package name to remove:" --center --width=400)
+            [ -z "$pkg" ] && continue
+            check_root_or_pkexec || continue
+            run_apt_command "Removing $pkg" "sudo apt-get remove -y -o DPkg::Options::=--force-confold $pkg"
+            ;;
+    esac
+done

@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+# LiteOS Branding Definition
+# Used by Calamares v3.3+
+
+branding = {
+    "productName": "LiteOS",
+    "shortProductName": "LiteOS",
+    "version": "1.0",
+    "translators": "",
+
+    # Style settings
+    "headings": {
+        "startup": "Welcome to LiteOS",
+        "warning": "Warning",
+        "question": "Question",
+        "summary": "Summary"
+    },
+
+    # Final GUI Text
+    "finalGui": {
+        "heading": "Installation Complete",
+        "headline": "<h1>The system is now installed.</h1>",
+        "subHeading": "You may restart your computer now and remove the installation media.",
+        "finishButtonText": "Restart Computer"
+    },
+
+    # Summary Gui Text
+    "summaryGui": {
+        "heading": "Review Your Installation Settings",
+        "headline": "<h1>Please review the following details before starting installation:</h1>"
+    },
+
+    # Screens / Order of presentation
+    "screens": [
+        {"module": "welcome"},
+        {"module": "keyboard"},
+        {"module": "language"},
+        {"module": "timezone"},
+        {"module": "partition"},
+        {"module": "summary"}
+    ],
+}
+

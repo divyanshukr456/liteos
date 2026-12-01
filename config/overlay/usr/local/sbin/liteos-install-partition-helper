@@ -1,0 +1,95 @@
+#!/bin/bash
+# LiteOS installer partition helper
+# Validates EFI partition handling and prevents silent data loss
+# Usage: liteos-install-partition-helper [--preview] [--validate-efi]
+
+set -euo pipefail
+
+ACTION="${1:-}"
+DRY_RUN=false
+FORCE=false
+
+case "$ACTION" in
+    --preview) DRY_RUN=true ;;
+    --validate-efi) VALIDATE_EFI=true ;;
+    --force) FORCE=true ;;
+esac
+
+# Check if we're on a live system (not installed)
+if grep -q 'boot=casper' /proc/cmdline 2>/dev/null; then
+    IS_LIVE=true
+else
+    IS_LIVE=false
+fi
+
+echo "=== LiteOS Installation Pre-check ==="
+echo "Live session: $IS_LIVE"
+echo ""
+
+# List block devices with sizes and types
+echo "--- Available Disks ---"
+lsblk -dno NAME,SIZE,TYPE,MOUNTPOINT,MODEL | head -30
+echo ""
+
+# Check existing partitions
+echo "--- Existing Partitions ---"
+lsblk -f | head -50
+echo ""
+
+# Validate EFI partition if requested
+if [ "$VALIDATE_EFI" = true ]; then
+    echo "--- EFI Validation ---"
+    EFIPART=""
+    if ls /sys/firmware/efi >/dev/null 2>&1; then
+        echo "System boots in UEFI mode."
+        EFIPART=$(findmnt -n -o SOURCE /boot/efi 2>/dev/null || findmnt -n -o SOURCE /efi 2>/dev/null || true)
+    else
+        echo "System appears to be BIOS/MBR mode."
+    fi
+
+    # Check for existing EFI System Partition
+    EFI_PVS=$(lsblk -dno TYPE | grep -c "part" || true)
+    HAS_ESP=false
+    for dev in /sys/block/*; do
+        devname=$(basename "$dev")
+        # Check all partitions including subdevices
+        while read -r line; do
+            parttype=$(echo "$line" | awk '{print $3}')
+            if [ "$parttype" = "part" ]; then
+                fs=$(cat "/sys/block/$devname/${line%% *}/partition_type" 2>/dev/null || true)
+                label=$(blkid -s LABEL -o value "/dev/$devname${line%% *}" 2>/dev/null || true)
+                uuid=$(blkid -s UUID -o value "/dev/$devname${line%% *}" 2>/dev/null || true)
+                mount=$(findmnt -n -o TARGET "/dev/$devname${line%% *}" 2>/dev/null || true)
+                printf "  /dev/%-5s %-8s %-8s %s\n" "$devname${line%% *}" "$fs" "$label" "${mount:-unmounted}"
+                if [ "$mount" = "/boot/efi" ] || [ "$mount" = "/efi" ]; then
+                    HAS_ESP=true
+                fi
+            fi
+        done <<< "$(lsblk -nno PARTNAME,PARTTYPENAME "/dev/$devname" 2>/dev/null)"
+    done
+
+    if [ "$HAS_ESP" = true ]; then
+        echo "Existing EFI System Partition detected."
+    else
+        echo "WARNING: No EFI partition found!"
+    fi
+fi
+
+# Check for existing user data that should be preserved
+echo ""
+echo "--- User Data Check ---"
+for homedir in /home/*; do
+    if [ -d "$homedir" ]; then
+        username=$(basename "$homedir")
+        total_size=$(du -sh "$homedir" 2>/dev/null | cut -f1)
+        echo "  Found user: $username ($total_size home directory)"
+    fi
+done
+
+echo ""
+echo "--- Important Notes ---"
+echo "1. This tool performs READ-ONLY checks"
+echo "2. During actual installation, Calamares will prompt for confirmation"
+echo "3. Select 'Manual Partitioning' to preserve existing data"
+echo "4. Always verify the target disk before confirming installation"
+exit 0

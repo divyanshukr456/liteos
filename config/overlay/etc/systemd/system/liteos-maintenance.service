@@ -1,0 +1,13 @@
+[Unit]
+Description=LiteOS update and cleanup
+# Only on AC power, only on the installed system (not the live USB)
+ConditionACPower=true
+ConditionKernelCommandLine=!boot=casper
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/liteos-maintenance
+# Stay out of the way of whatever you are doing
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=3h

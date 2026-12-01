@@ -1,0 +1,11 @@
+#!/bin/sh
+# Enables UFW and sets up secure rules on first boot (installed system only)
+[ "$(id -u)" -eq 0 ] || exit 0
+if command -v ufw >/dev/null 2>&1; then
+    ufw --force enable
+    ufw default deny incoming
+    ufw default allow outgoing
+    # Allow common safe local services if needed, but deny all incoming by default
+    ufw reload
+fi
+touch /var/lib/liteos-ufw.done

@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=LiteOS
+Description=LiteOS boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/liteos
+ScriptFile=/usr/share/plymouth/themes/liteos/liteos.script

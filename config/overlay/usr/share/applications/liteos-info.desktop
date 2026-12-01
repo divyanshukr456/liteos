@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=LiteOS System Status
+Comment=RAM, zram, boot time and top memory users
+Exec=qterminal -e sh -c 'liteos-info; printf "\nPress Enter to close..."; read x'
+Icon=utilities-system-monitor
+Terminal=true
+Categories=System;

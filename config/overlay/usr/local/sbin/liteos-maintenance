@@ -1,0 +1,44 @@
+#!/bin/sh
+# Update + cleanup. Normally started by liteos-maintenance.timer; manual: sudo liteos-maintenance --now
+[ "$(id -u)" -eq 0 ] || { echo "Run with sudo"; exit 1; }
+AUTO_UPGRADE=yes; UPGRADE_MODE=full; INTERVAL_DAYS=7; JOURNAL_MAX=30M; CLEAN_THUMBS=yes
+[ -r /etc/liteos/maintenance.conf ] && . /etc/liteos/maintenance.conf
+S=/var/lib/liteos; LOG=/var/log/liteos-maintenance.log
+mkdir -p "$S"
+
+# Throttle: the timer fires daily, real work happens at most every INTERVAL_DAYS
+now=$(date +%s); last=$(cat "$S/maintenance.last" 2>/dev/null || echo 0)
+if [ "$1" != "--now" ] && [ $((now - last)) -lt $((INTERVAL_DAYS * 86400)) ]; then exit 0; fi
+
+# Need DNS/internet, otherwise try again tomorrow
+if ! getent hosts archive.ubuntu.com >/dev/null 2>&1; then
+  echo "$(date '+%F %T') skipped: offline" > "$S/maintenance.status"; exit 0
+fi
+
+export DEBIAN_FRONTEND=noninteractive
+APT="apt-get -y -o DPkg::Lock::Timeout=300 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
+status=ok
+{
+  echo "=== $(date '+%F %T') ==="
+  $APT update || status=failed-update
+  if [ "$AUTO_UPGRADE" = yes ] && [ "$status" = ok ]; then
+    if [ "$UPGRADE_MODE" = safe ]; then $APT upgrade || status=failed-upgrade
+    else $APT full-upgrade || status=failed-upgrade; fi
+  fi
+  $APT autoremove --purge || true
+  apt-get clean
+  journalctl --vacuum-size="$JOURNAL_MAX" >/dev/null 2>&1
+  if [ "$CLEAN_THUMBS" = yes ]; then for h in /home/*; do rm -rf "$h"/.cache/thumbnails/* 2>/dev/null; done; fi
+  rm -rf /var/crash/* 2>/dev/null
+  echo "status: $status"
+} >> "$LOG" 2>&1
+
+# keep the log small
+[ "$(stat -c%s "$LOG" 2>/dev/null || echo 0)" -gt 512000 ] && { tail -n 400 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"; }
+
+# Reboot hint: newest installed kernel differs from the running one?
+newest=$(ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -1)
+hint=""; [ -n "$newest" ] && [ "$newest" != "$(uname -r)" ] && hint=" (reboot recommended: new kernel $newest)"
+echo "$(date '+%F %T') $status$hint" > "$S/maintenance.status"
+[ "$status" = ok ] && echo "$now" > "$S/maintenance.last"
+exit 0

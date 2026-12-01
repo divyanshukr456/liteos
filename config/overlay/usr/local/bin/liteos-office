@@ -1,0 +1,16 @@
+#!/bin/sh
+# LibreOffice is preinstalled in the LiteOS ISO. This helper is for other installs
+# (post-install.sh --with-office) or to add a missing component.
+# Usage: sudo liteos-office [writer|calc|impress|all]
+[ "$(id -u)" -eq 0 ] || { echo "Run with sudo"; exit 1; }
+case "${1:-all}" in
+  writer)  P="libreoffice-writer" ;;
+  calc)    P="libreoffice-calc" ;;
+  impress) P="libreoffice-impress" ;;
+  all)     P="libreoffice-writer libreoffice-calc libreoffice-impress" ;;
+  *) echo "Usage: sudo liteos-office [writer|calc|impress|all]"; exit 1 ;;
+esac
+apt-get update
+# gtk3 UI plugin + Breeze style; --no-install-recommends keeps Java and extras out
+apt-get install -y --no-install-recommends $P libreoffice-style-breeze fonts-liberation2
+echo "Tip: with 2 GB RAM, run one LibreOffice app at a time and close the browser first."

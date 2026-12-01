@@ -1,0 +1,16 @@
+#!/bin/sh
+# Toggle desktop effects (picom, light xrender backend). Off by default = fastest.
+# Usage: liteos-compositor on|off     (on: needs internet the first time)
+A="$HOME/.config/autostart"; F="$A/picom.desktop"
+case "$1" in
+  on)
+    command -v picom >/dev/null || { echo "Installing picom..."; sudo apt-get install -y --no-install-recommends picom || exit 1; }
+    mkdir -p "$A"
+    printf '[Desktop Entry]\nType=Application\nName=picom\nExec=picom --backend xrender --vsync\n' > "$F"
+    pkill picom 2>/dev/null; (picom --backend xrender --vsync >/dev/null 2>&1 &)
+    echo "Compositor ON (smoother window drag, shadows; costs some RAM/CPU)." ;;
+  off)
+    rm -f "$F"; pkill picom 2>/dev/null
+    echo "Compositor OFF (fastest)." ;;
+  *) echo "Usage: liteos-compositor on|off"; exit 1 ;;
+esac

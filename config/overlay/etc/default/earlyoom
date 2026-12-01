@@ -1,0 +1,3 @@
+# Kill the biggest process before the system freezes.
+# -m 6: act when free RAM < 6%  -s 30: AND free swap < 30%
+EARLYOOM_ARGS="-r 30 -m 6 -s 30 --avoid '(^|/)(init|systemd|Xorg|lightdm|lxqt-session|openbox)$'"

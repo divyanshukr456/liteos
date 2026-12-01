@@ -1,0 +1,104 @@
+# LiteOS package list (installed with --no-install-recommends)
+# Core system
+systemd-sysv
+sudo
+casper
+initramfs-tools
+linux-image-generic
+linux-firmware
+locales
+wget
+ca-certificates
+gnupg
+curl
+nano
+# Boot loader files for BIOS + UEFI (grub-pc and grub-efi-amd64 conflict, so ship the -bin parts)
+grub-common
+grub-pc-bin
+grub-efi-amd64-bin
+grub-efi-amd64-signed
+shim-signed
+os-prober
+# Display / graphics (Intel iGPU uses modesetting driver)
+xserver-xorg-core
+xserver-xorg-input-libinput
+x11-xserver-utils
+xinit
+dbus-x11
+libgl1-mesa-dri
+i965-va-driver
+vainfo
+# Desktop: LXQt + LightDM
+lxqt-core
+lxqt-themes
+lxqt-openbox-session
+openbox
+dbus-user-session
+breeze-icon-theme
+adwaita-icon-theme
+lightdm
+lightdm-gtk-greeter
+light-locker
+light-locker-settings
+# Window manager parts that --no-install-recommends would otherwise skip
+lxqt-powermanagement
+lxqt-about
+lxqt-archiver
+lxqt-admin
+xdg-utils
+xdg-user-dirs
+gvfs
+udisks2
+fonts-dejavu-core
+# Network
+network-manager
+nm-tray
+wpasupplicant
+# Sound
+pulseaudio
+alsa-utils
+pavucontrol-qt
+# Apps (light only)
+falkon
+featherpad
+qterminal
+lximage-qt
+mpv
+qpdfview
+audacious
+screengrab
+synaptic
+gparted
+htop
+ncdu
+timeshift
+# Performance tuning
+zram-tools
+earlyoom
+tlp
+preload
+thermald
+# Installer
+calamares
+calamares-settings-lubuntu
+# Branding + helper-tool dependencies
+plymouth
+plymouth-label
+pciutils
+usbutils
+hdparm
+# Office suite (preinstalled, GTK UI, no Java)
+libreoffice-writer
+libreoffice-calc
+libreoffice-impress
+libreoffice-style-breeze
+fonts-liberation2
+hunspell-en-us
+# Welcome screen + hardware check
+yad
+smartmontools
+# Security & Recovery
+ufw
+unattended-upgrades
+testdisk
+gsmartcontrol

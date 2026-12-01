@@ -1,0 +1,4 @@
+#!/bin/sh
+# Runs once on the INSTALLED system: add noatime + longer commit to ext4 mounts.
+sed -i -E '/^[^#].*[[:space:]]ext4[[:space:]]/ { /noatime/! s/(ext4[[:space:]]+)([^[:space:]]+)/\1\2,noatime,commit=60/ }' /etc/fstab
+mkdir -p /var/lib && touch /var/lib/liteos-firstboot.done

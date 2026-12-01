@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- LiteOS calamares branding -->
+<!DOCTYPE CalamaresBranding SYSTEM "CalamaresBranding.dtd">
+<CalamaresBranding>
+    <shortProductName>LiteOS</shortProductName>
+    <productName>LiteOS</productName>
+    <version>1.0</version>
+    <untranslatedDistribName>LiteOS</untranslatedDistribName>
+    <releaseDate>2025</releaseDate>
+    <companyShortName>LiteOS</companyShortName>
+    <companyDisplayName>LiteOS</companyDisplayName>
+    <companyUrl></companyUrl>
+
+    <!-- Logo locations for different themes -->
+    <styleHints>
+        <startupWarning></startupWarning>
+        <startupWarningText></startupWarningText>
+    </styleHints>
+
+    <productString>LiteOS 1.0 Installer</productString>
+
+    <!-- Enable debug logging during installation -->
+    <isDebugModeBuild>false</isDebugModeBuild>
+</CalamaresBranding>

@@ -1,0 +1,11 @@
+[Unit]
+Description=LiteOS first boot tuning (installed system only)
+ConditionPathExists=!/var/lib/liteos-firstboot.done
+ConditionKernelCommandLine=!boot=casper
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/liteos-firstboot
+
+[Install]
+WantedBy=multi-user.target

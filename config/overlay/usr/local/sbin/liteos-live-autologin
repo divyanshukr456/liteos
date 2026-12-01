@@ -1,0 +1,27 @@
+#!/bin/sh
+# LightDM autologin configuration for LiteOS live session
+# Only active when running from live USB
+
+if grep -q 'boot=casper' /proc/cmdline 2>/dev/null; then
+    echo "Detected live session - configuring autologin..."
+
+    cat > /etc/lightdm/lightdm-livession.conf <<'EOF'
+[Seat:*]
+autologin-user=liteos
+autologin-session=LXQt
+EOF
+
+    # Ensure live user exists with proper settings
+    if ! id liteos &>/dev/null; then
+        useradd -m -s /bin/bash -c "LiteOS User" -G sudo,dialout,cdrom,floppy,audio,dip,www-data,video,plugdev,network-admin,netdev,lxd liteos 2>/dev/null || true
+        echo "liteos:live123" | chpasswd
+    fi
+
+    # Copy skeleton to live user
+    cp -r /etc/skel/. "/home/liteos/" 2>/dev/null || true
+    chown -R liteos:nogroup "/home/liteos/" 2>/dev/null || true
+
+    echo "Live session autologin configured."
+else
+    echo "Not a live session - skipping autologin config."
+fi

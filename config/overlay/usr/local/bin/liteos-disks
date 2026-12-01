@@ -1,0 +1,96 @@
+#!/bin/sh
+# Disk usage and health overview.
+# No sudo = text mode; with sudo = adds SMART data.
+# Show yad dialog when DISPLAY is set and user isn't root (read-only view);
+# open qterminal with --text output when run with sudo.
+
+gather_data() {
+    echo "=== LiteOS Disk Usage & Health ==="
+    echo ""
+    echo "--- Filesystem Summary (df -h) ---"
+    df -h / /home 2>/dev/null || df -h
+    echo ""
+    echo "--- Zram Summary ---"
+    if command -v zramctl >/dev/null 2>&1; then
+        zramctl 2>/dev/null || echo "No active zram devices"
+    else
+        echo "zramctl not available"
+    fi
+    echo ""
+    echo "--- Block Devices ---"
+    for d in /sys/block/sd? /sys/block/nvme?n?; do
+        [ -d "$d" ] || continue
+        devname=$(basename "$d")
+        if [ -r "$d/size" ]; then
+            size_gb=$(( $(cat "$d/size") * 512 / 1000000000 ))
+        else
+            size_gb="?"
+        fi
+        model=$(cat "$d/device/model" 2>/dev/null | tr -s ' ' | xargs)
+        [ -z "$model" ] && model="Unknown model"
+
+        if [ -r "$d/queue/rotational" ]; then
+            if [ "$(cat "$d/queue/rotational")" = "1" ]; then
+                kind="HDD (spinning)"
+            else
+                kind="SSD"
+            fi
+        else
+            kind="Unknown"
+        fi
+
+        sched=$(sed -E 's/.*\[(.*)\].*/\1/' "$d/queue/scheduler" 2>/dev/null)
+        [ -z "$sched" ] && sched="n/a"
+
+        echo "Device: /dev/$devname ($size_gb GB $kind) - $model"
+        echo "  Scheduler: $sched"
+
+        # SMART check if root
+        if [ "$(id -u)" -eq 0 ] && command -v smartctl >/dev/null 2>&1; then
+            h=$(smartctl -H "/dev/$devname" 2>/dev/null | awk -F: '/overall-health|SMART Health Status/{gsub(/^ +/,"",$2); print $2}')
+            re=$(smartctl -A "/dev/$devname" 2>/dev/null | awk '/Reallocated_Sector_Ct/{print $NF}')
+            if [ -n "$h" ]; then
+                echo "  SMART Health: $h (Reallocated sectors: ${re:-0})"
+            else
+                echo "  SMART Health: Not available or not supported"
+            fi
+        fi
+        echo ""
+    done
+
+    if [ "$(id -u)" -ne 0 ]; then
+        echo "NOTE: Run with sudo (or via liteos-disks with root permissions) for SMART drive health checks."
+    fi
+}
+
+if [ "$1" = "--text" ]; then
+    gather_data
+    exit 0
+fi
+
+# If running with sudo and DISPLAY is set, open qterminal with text output or run in terminal
+if [ "$(id -u)" -eq 0 ] && [ -n "$DISPLAY" ] && command -v qterminal >/dev/null 2>&1; then
+    exec qterminal -e sh -c 'liteos-disks --text; printf "\nPress Enter to close..."; read x'
+fi
+
+# If DISPLAY is set and yad is available (non-root or general GUI view)
+if [ -n "$DISPLAY" ] && command -v yad >/dev/null 2>&1; then
+    TMP=$(mktemp)
+    trap 'rm -f "$TMP"' EXIT
+    gather_data > "$TMP"
+
+    while :; do
+        yad --title="LiteOS Disks & Health" --window-icon=drive-harddisk --center --width=680 --height=500 \
+            --text="<big><b>Disk Usage & Health Overview</b></big>" --text-info --filename="$TMP" --fontname="Monospace 10" \
+            --button="Refresh:2" --button="Close:0"
+        rc=$?
+        if [ "$rc" = 2 ]; then
+            gather_data > "$TMP"
+            continue
+        else
+            break
+        fi
+    done
+else
+    gather_data
+fi

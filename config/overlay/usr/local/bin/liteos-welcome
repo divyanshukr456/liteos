@@ -1,0 +1,42 @@
+#!/bin/sh
+# First-login welcome + hardware check. Re-open any time: liteos-welcome --force
+D="$HOME/.config/liteos"; F="$D/welcome-done"
+[ "$1" = "--force" ] || [ ! -e "$F" ] || exit 0
+mkdir -p "$D"; touch "$F"            # show only once per user
+
+R=$(mktemp); trap 'rm -f "$R"' EXIT
+liteos-hwcheck > "$R" 2>&1
+cat >> "$R" <<'TIPS'
+
+Tips
+  - LibreOffice (Writer, Calc, Impress) is installed. Use one heavy app at a time.
+  - Weekly automatic updates + cleanup run in the background (on AC power).
+  - Commands: liteos-info, sudo liteos-cleanup, sudo liteos-wifi-fix,
+    liteos-compositor on|off
+TIPS
+
+command -v yad >/dev/null || { cat "$R"; exit 0; }
+LIVE=0; grep -q 'boot=casper' /proc/cmdline && LIVE=1
+TXT='<big><b>Welcome to LiteOS</b></big>\nHere is a quick check of your hardware:'
+
+show() {
+  if [ "$LIVE" = 1 ]; then
+    yad --title="Welcome to LiteOS" --window-icon=computer --center --width=680 --height=480 \
+        --text="$TXT" --text-info --filename="$R" --fontname="Monospace 10" \
+        --button="Install LiteOS:5" --button="Fix Wi-Fi:3" --button="System status:4" --button="Close:0"
+  else
+    yad --title="Welcome to LiteOS" --window-icon=computer --center --width=680 --height=480 \
+        --text="$TXT" --text-info --filename="$R" --fontname="Monospace 10" \
+        --button="Fix Wi-Fi:3" --button="System status:4" --button="Close:0"
+  fi
+}
+
+while :; do
+  show; rc=$?
+  case $rc in
+    3) qterminal -e sudo liteos-wifi-fix ;;
+    4) qterminal -e sh -c 'liteos-info; printf "\nPress Enter to close..."; read x' ;;
+    5) sudo -E /usr/bin/calamares-launch-normal & exit 0 ;;
+    *) exit 0 ;;
+  esac
+done

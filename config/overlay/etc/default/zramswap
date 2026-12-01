@@ -1,0 +1,4 @@
+# zram-tools: compressed swap in RAM
+ALGO=zstd
+PERCENT=60
+PRIORITY=100

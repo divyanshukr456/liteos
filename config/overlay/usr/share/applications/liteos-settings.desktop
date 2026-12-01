@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=LiteOS Settings
+Comment=Unified system settings and utilities
+Exec=liteos-settings
+Icon=emblem-system
+Terminal=false
+Categories=System;Settings;
+StartupNotify=true

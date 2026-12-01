@@ -1,0 +1,43 @@
+#!/bin/bash
+# Install LiteOS bootloader (both BIOS and UEFI)
+# Called from Calamares post-install script with target root at /mnt/target
+
+TARGET_DISK="$1"
+INSTALL_MODE="$2"  # "bios" or "uefi"
+INSTALL_TARGET="${3:-/mnt/target}"
+
+if [ -z "$TARGET_DISK" ] || [ -z "$INSTALL_MODE" ]; then
+    echo "Usage: $0 <target-disk> <bios|uefi> [target-root]"
+    exit 1
+fi
+
+echo "Installing LiteOS bootloader..."
+
+case "$INSTALL_MODE" in
+    bios)
+        echo "Installing GRUB to BIOS mode on $TARGET_DISK..."
+        chroot "$INSTALL_TARGET" grub-install --target=i386-pc \
+            --boot-directory=/boot/grub "$TARGET_DISK"
+        ;;
+    uefi)
+        echo "Installing GRUB to UEFI mode on $TARGET_DISK..."
+        if [ -d "$INSTALL_TARGET/boot/efi" ]; then
+            chroot "$INSTALL_TARGET" grub-install --target=x86_64-efi \
+                --efi-directory=/boot/efi --bootloader-id=LiteOS
+        else
+            echo "WARNING: No EFI partition found, falling back to BIOS mode"
+            chroot "$INSTALL_TARGET" grub-install --target=i386-pc \
+                --boot-directory=/boot/grub "$TARGET_DISK"
+        fi
+        ;;
+    *)
+        echo "Unknown install mode: $INSTALL_MODE"
+        exit 1
+        ;;
+esac
+
+# Generate GRUB configuration inside the installed system
+chroot "$INSTALL_TARGET" update-grub 2>/dev/null \
+    || chroot "$INSTALL_TARGET" grub-mkconfig -o /boot/grub/grub.cfg
+
+echo "Bootloader installation completed."

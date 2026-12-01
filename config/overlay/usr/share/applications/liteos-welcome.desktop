@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to LiteOS
+Comment=Hardware check and tips
+Exec=liteos-welcome --force
+Icon=computer
+Terminal=false
+Categories=System;

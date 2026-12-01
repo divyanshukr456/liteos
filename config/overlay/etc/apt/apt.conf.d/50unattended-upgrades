@@ -1,0 +1,14 @@
+// LiteOS unattended-upgrades configuration - security updates only by default
+Unattended-Upgrade::Origins-Pattern {
+    "label=Ubuntu;a COMPONENT";
+};
+
+// Automatically upgrade packages from these lists
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::MinimalSteps "true";
+Unattended-Upgrade::InstallOnShutdown "false";
+Unattended-Upgrade::KeepDebFiles "false";
+Unattended-Upgrade::Mail "root";
+Unattended-Upgrade::MailReport "onchange";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::AutoFixInterruptedDpkg "true";

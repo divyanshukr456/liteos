@@ -1,0 +1,119 @@
+#!/bin/sh
+# Network connectivity helper.
+# Actions:
+# - Show current connection (ip -brief; nmcli device)
+# - Toggle Wi-Fi on/off (sudo)
+# - Show available networks (nmcli dev wifi list) — no sudo
+# - Reconnect/activate primary connection (sudo)
+# Wrap each action in yad buttons. Require sudo for any change operation.
+# Check if running inside live session (boot=casper) and warn about persistent changes.
+
+LIVE=0
+grep -q 'boot=casper' /proc/cmdline 2>/dev/null && LIVE=1
+
+get_net_status() {
+    echo "=== Network Status ==="
+    echo ""
+    echo "--- IP Brief ---"
+    if command -v ip >/dev/null 2>&1; then
+        ip -brief address 2>/dev/null || ip a
+    else
+        ifconfig 2>/dev/null || echo "ip command not found"
+    fi
+    echo ""
+    echo "--- NetworkManager Devices ---"
+    if command -v nmcli >/dev/null 2>&1; then
+        nmcli device 2>/dev/null
+    else
+        echo "nmcli not available"
+    fi
+    echo ""
+    echo "--- Available Wi-Fi Networks ---"
+    if command -v nmcli >/dev/null 2>&1; then
+        nmcli dev wifi list 2>/dev/null || echo "Wi-Fi scan failed or disabled"
+    else
+        echo "nmcli not available"
+    fi
+}
+
+if [ "$1" = "--text" ]; then
+    get_net_status
+    exit 0
+fi
+
+if [ -z "$DISPLAY" ] || ! command -v yad >/dev/null 2>&1; then
+    get_net_status
+    exit 0
+fi
+
+TMP=$(mktemp)
+trap 'rm -f "$TMP"' EXIT
+get_net_status > "$TMP"
+
+while :; do
+    BTN_ARGS="--button=Refresh:2 --button=Toggle Wi-Fi (sudo):3 --button=Reconnect (sudo):4 --button=Close:0"
+
+    yad --title="LiteOS Network Helper" --window-icon=network-wireless --center --width=720 --height=550 \
+        --text="<big><b>Network Connectivity Helper</b></big>\n$( [ "$LIVE" = 1 ] && echo '<span color=\"red\"><b>Live Session Notice:</b> Changes may not persist across reboots.</span>' || echo '' )" \
+        --text-info --filename="$TMP" --fontname="Monospace 10" \
+        $BTN_ARGS
+
+    rc=$?
+
+    if [ "$rc" = 2 ]; then
+        get_net_status > "$TMP"
+        continue
+    elif [ "$rc" = 3 ]; then
+        # Toggle Wi-Fi (sudo)
+        if [ "$(id -u)" -ne 0 ]; then
+            # Prompt user or run via pkexec / sudo in terminal if possible
+            if command -v pkexec >/dev/null 2>&1; then
+                pkexec sh -c '
+                    if nmcli radio wifi | grep -qi enabled; then
+                        nmcli radio wifi off
+                    else
+                        nmcli radio wifi on
+                    fi
+                '
+            else
+                yad --error --title="Permission Required" --text="Toggling Wi-Fi requires root privileges. Please run liteos-network with sudo." --center
+            fi
+        else
+            if nmcli radio wifi | grep -qi enabled; then
+                nmcli radio wifi off
+            else
+                nmcli radio wifi on
+            fi
+        fi
+        get_net_status > "$TMP"
+        continue
+    elif [ "$rc" = 4 ]; then
+        # Reconnect primary connection (sudo)
+        if [ "$(id -u)" -ne 0 ]; then
+            if command -v pkexec >/dev/null 2>&1; then
+                pkexec sh -c '
+                    con=$(nmcli -t -f ACTIVE,NAME con show | grep "^yes" | cut -d: -f2 | head -1)
+                    if [ -n "$con" ]; then
+                        nmcli con up "$con"
+                    else
+                        nmcli device reconnect "$(ip -o link show | awk -F': ' '$2 !~ /lo|vir|docker/ {print $2; exit}')"
+                    fi
+                '
+            else
+                yad --error --title="Permission Required" --text="Reconnecting network requires root privileges. Please run liteos-network with sudo." --center
+            fi
+        else
+            con=$(nmcli -t -f ACTIVE,NAME con show 2>/dev/null | grep "^yes" | cut -d: -f2 | head -1)
+            if [ -n "$con" ]; then
+                nmcli con up "$con" 2>/dev/null
+            else
+                dev=$(ip -o link show 2>/dev/null | awk -F': ' '$2 !~ /lo|vir|docker/ {print $2; exit}')
+                [ -n "$dev" ] && nmcli device reconnect "$dev" 2>/dev/null
+            fi
+        fi
+        get_net_status > "$TMP"
+        continue
+    else
+        break
+    fi
+done

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Quick health/performance summary.
+echo "== LiteOS status =="
+free -m | awk 'NR==2{printf "RAM used : %s / %s MB (available %s MB)\n",$3,$2,$7}'
+printf "Zram     : "; zramctl --noheadings -o NAME,ALGORITHM,DISKSIZE,DATA,COMPR 2>/dev/null | head -1 || true
+[ -n "$(zramctl --noheadings 2>/dev/null)" ] || echo "not active"
+printf "Boot time: "; systemd-analyze 2>/dev/null | head -1 || echo "n/a"
+for d in /sys/block/sd*; do [ -e "$d/queue/scheduler" ] && echo "Disk $(basename "$d") scheduler: $(cat "$d/queue/scheduler")"; done
+echo "CPU gov  : $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo n/a)"
+echo "Root fs  : $(findmnt -no OPTIONS / | cut -c1-70)"
+echo "Top memory users:"
+ps -eo comm,rss --sort=-rss | tail -n +2 | head -5 | awk '{printf "  %-22s %5d MB\n",$1,$2/1024}'
+echo "Maintenance: $(cat /var/lib/liteos/maintenance.status 2>/dev/null || echo 'not run yet')"

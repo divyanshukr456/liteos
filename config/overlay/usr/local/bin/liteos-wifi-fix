@@ -1,0 +1,15 @@
+#!/bin/sh
+# Installs the Broadcom proprietary Wi-Fi driver if a Broadcom card is detected.
+# Needs a wired or USB-tethered internet connection. Usage: sudo liteos-wifi-fix
+[ "$(id -u)" -eq 0 ] || { echo "Run with sudo"; exit 1; }
+echo "Network hardware:"; lspci -nn | grep -iE 'network|wireless'
+if lspci -nn | grep -qi broadcom; then
+  echo "Broadcom card detected. Installing driver (needs internet)..."
+  apt-get update
+  apt-get install -y linux-headers-generic dkms broadcom-sta-dkms || exit 1
+  modprobe -r b43 ssb bcma wl 2>/dev/null
+  modprobe wl && echo "Driver loaded. Wi-Fi networks should now appear (reboot if not)."
+else
+  echo "No Broadcom card found. Intel/Atheros/Realtek cards normally work out of the box."
+  echo "If Wi-Fi is missing, run: dmesg | grep -i firmware"
+fi

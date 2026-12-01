@@ -1,0 +1,94 @@
+#!/bin/sh
+# Process manager with yad GUI.
+# Shows top processes sorted by memory (default) or CPU.
+# Kill button for selected process (requires confirmation dialog).
+# PID, user, %CPU, %MEM, RSS, command. Requires root to kill, else error in yad.
+
+# Check display and yad
+if [ -z "$DISPLAY" ] || ! command -v yad >/dev/null 2>&1; then
+    echo "Error: liteos-processes requires a graphical environment (DISPLAY) and yad." >&2
+    exit 1
+fi
+
+SORT_BY="rss" # default sort by memory (RSS)
+
+while :; do
+    if [ "$SORT_BY" = "cpu" ]; then
+        SORT_FLAG="-%cpu"
+        TITLE_SORT="CPU"
+        OTHER_SORT_BTN="Sort by Memory"
+        OTHER_SORT_VAL="rss"
+    else
+        SORT_FLAG="=-rss"
+        TITLE_SORT="Memory"
+        OTHER_SORT_BTN="Sort by CPU"
+        OTHER_SORT_VAL="cpu"
+    fi
+
+    # Generate process list using ps and awk
+    # ps columns: pid, user, pcpu, pmem, rss, args
+    # We want to format RSS nicely or show in KB/MB
+    PROCS=$(ps -eo pid,user,pcpu,pmem,rss,args --sort="$SORT_FLAG" | awk '
+    NR==1 { print "PID\tUser\t%CPU\t%MEM\tRSS(MB)\tCommand"; next }
+    {
+        rss_mb = int($5 / 1024 + 0.5)
+        printf "%s\t%s\t%s\t%s\t%d\t", $1, $2, $3, $4, rss_mb
+        cmd = ""
+        for (i=6; i<=NF; i++) cmd = cmd $i " "
+        print cmd
+    }')
+
+    CHOICE=$(echo "$PROCS" | yad --list --title="LiteOS Process Manager (Sorted by $TITLE_SORT)" \
+        --window-icon=utilities-system-monitor --center --width=800 --height=550 \
+        --column="PID:NUM" --column="User:TEXT" --column="%CPU:TEXT" --column="%MEM:TEXT" --column="RSS (MB):NUM" --column="Command:TEXT" \
+        --separator=":" \
+        --button="Refresh:0" \
+        --button="$OTHER_SORT_BTN:3" \
+        --button="Kill Process:2" \
+        --button="Close:1")
+
+    rc=$?
+
+    if [ "$rc" = 1 ] || [ "$rc" = 255 ]; then
+        exit 0
+    elif [ "$rc" = 3 ]; then
+        SORT_BY="$OTHER_SORT_VAL"
+        continue
+    elif [ "$rc" = 0 ]; then
+        # Refresh clicked, just loop
+        continue
+    elif [ "$rc" = 2 ]; then
+        # Kill Process clicked
+        if [ -z "$CHOICE" ]; then
+            yad --error --title="Error" --text="No process selected." --center
+            continue
+        fi
+
+        # Extract PID (first field before colon)
+        PID=$(echo "$CHOICE" | cut -d':' -f1)
+        CMD_LINE=$(echo "$CHOICE" | cut -d':' -f6-)
+
+        if [ -z "$PID" ]; then
+            continue
+        fi
+
+        # Confirm kill
+        if yad --question --title="Confirm Kill" --text="Are you sure you want to terminate process PID $PID?\n\n$CMD_LINE" --center; then
+            # Check if root
+            if [ "$(id -u)" -ne 0 ]; then
+                yad --error --title="Permission Denied" --text="Killing processes requires root privileges.\nPlease run liteos-processes with sudo or as root." --center
+            else
+                if kill -15 "$PID" 2>/dev/null; then
+                    yad --info --title="Success" --text="Successfully sent termination signal to PID $PID." --center
+                else
+                    # Try forceful kill if graceful failed
+                    if kill -9 "$PID" 2>/dev/null; then
+                        yad --info --title="Success" --text="Process PID $PID was forcefully terminated (SIGKILL)." --center
+                    else
+                        yad --error --title="Failed" --text="Failed to terminate PID $PID. Check permissions or if process already exited." --center
+                    fi
+                fi
+            fi
+        fi
+    fi
+done

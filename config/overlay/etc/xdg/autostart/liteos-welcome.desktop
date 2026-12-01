@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=LiteOS Welcome
+Comment=First-login welcome and hardware check
+# 8 s delay so login itself stays fast on a spinning disk
+Exec=sh -c 'sleep 8; liteos-welcome'
+OnlyShowIn=LXQt;
+NoDisplay=true

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Install LiteOS
+Comment=Install LiteOS 1.0 to your computer
+Exec=/usr/bin/calamares-session --desktop-file-install /usr/share/applications/liteos-install.desktop
+Icon=system-install
+Terminal=false
+Categories=System;Installer;
+StartupNotify=true
+X-KDE-SubstituteUID=false
+Keywords=install;calamares;disk;partition;
+OnlyShowIn=LXQt;
